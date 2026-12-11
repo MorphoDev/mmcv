@@ -106,13 +106,13 @@ def parse_requirements(fname="requirements/runtime.txt", with_version=True):
                         version, platform_deps = map(str.strip, rest.split(";"))
                         info["platform_deps"] = platform_deps
                     else:
-                        version = rest  # NOQA
+                        version = rest
                     info["version"] = (op, version)
             yield info
 
     def parse_require_file(fpath):
         with open(fpath) as f:
-            for line in f.readlines():
+            for line in f:
                 line = line.strip()
                 if line and not line.startswith("#"):
                     yield from parse_line(line)
@@ -229,11 +229,7 @@ def get_extensions():
         try:
             from torch.utils.cpp_extension import ROCM_HOME
 
-            is_rocm_pytorch = (
-                True
-                if ((torch.version.hip is not None) and (ROCM_HOME is not None))
-                else False
-            )
+            is_rocm_pytorch = torch.version.hip is not None and ROCM_HOME is not None
         except ImportError:
             pass
 
@@ -279,6 +275,8 @@ def get_extensions():
             define_macros += [("MMCV_WITH_CUDA", None)]
             cuda_args = os.getenv("MMCV_CUDA_ARGS")
             extra_compile_args["nvcc"] = [cuda_args] if cuda_args else []
+            if platform.system() == "Windows":
+                extra_compile_args["nvcc"] += ["-Xcompiler", "/Zc:preprocessor"]
             op_files = (
                 glob.glob("./mmcv/ops/csrc/pytorch/*.cpp")
                 + glob.glob("./mmcv/ops/csrc/pytorch/cpu/*.cpp")
@@ -492,7 +490,6 @@ def get_extensions():
         )
         extensions.append(ext_ops)
     return extensions
-
 
 setup(
     name="mmcv" if os.getenv("MMCV_WITH_OPS", "1") == "1" else "mmcv-lite",
